@@ -1,0 +1,35 @@
+# Credentials and local agent state
+.aws/
+.cache/
+.codex/
+.codex_tmp/
+.agents/
+
+# Environments and generated Python files
+.envs/
+.tools/
+__pycache__/
+*.py[cod]
+
+# Large/private artifacts
+checkpoints/
+datasets/
+datasets_clean/
+datasets_merged/
+runtime_checks/
+calibration/
+camera_mapping/
+camera_previews/
+camera_previews_dual/
+
+# Unrelated upstream repositories and experiments
+upstream-*/
+robotwin-cloud-image/
+so101-high-success/
+work/
+
+# Local transfer helpers and editor files
+*.sftp
+*.swp
+*~
+
