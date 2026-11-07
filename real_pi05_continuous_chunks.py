@@ -23,7 +23,7 @@ from real_pi05_rollout import LEFT_PORT, RIGHT_PORT, TASK, read_state, write_tar
 
 
 ROOT = Path(__file__).parent
-OUT = ROOT / "runtime_checks/20261106_step030000_50plans_direct_30hz_trial3_correct_all_mappings"
+OUT = ROOT / "runtime_checks/20261106_step030000_50plans_direct_30hz_trial6_subagent"
 STOP = False
 MAX_CHUNKS = 50
 ACTIONS_PER_CHUNK = 50
