@@ -29,9 +29,9 @@ JOINTS = (
 )
 ACTION_NAMES = tuple(f"{side}_{joint}.pos" for side in ("left", "right") for joint in JOINTS)
 CAMERAS = {
-    "scene": "/dev/v4l/by-path/pci-0000:00:14.0-usb-0:3.3:1.0-video-index0",
+    "scene": "/dev/v4l/by-path/pci-0000:00:14.0-usb-0:2.3:1.0-video-index0",
     "left_wrist": "/dev/v4l/by-path/pci-0000:00:14.0-usb-0:1.1:1.0-video-index0",
-    "right_wrist": "/dev/v4l/by-path/pci-0000:00:14.0-usb-0:3.2:1.0-video-index0",
+    "right_wrist": "/dev/v4l/by-path/pci-0000:00:14.0-usb-0:2.2:1.0-video-index0",
 }
 LEFT_FOLLOWER_PORT = "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5CE5120741-if00"
 RIGHT_FOLLOWER_PORT = "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5CE5120890-if00"
@@ -174,8 +174,7 @@ def main() -> None:
     parser.add_argument(
         "--task",
         default=(
-            "Use the left gripper to move the blue test tube rack to the right while "
-            "the right gripper places the white test tube into the rack."
+            "Place the test tube on the table into the test tube rack."
         ),
     )
     args = parser.parse_args()

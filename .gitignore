@@ -21,6 +21,22 @@ calibration/
 camera_mapping/
 camera_previews/
 camera_previews_dual/
+datasets_raw/
+datasets_external/
+datasets_labeled/
+datasets_rejected/
+datasets_split/
+runtime_calibration/
+output/
+outputs/
+tmp/
+*.lock
+core
+core.*
+RPent/
+rlinf-recap-bimanual/
+roboclaw-so101/
+tools/USDCraft/
 
 # Unrelated upstream repositories and experiments
 upstream-*/

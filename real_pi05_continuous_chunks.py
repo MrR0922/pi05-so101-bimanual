@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import signal
 import time
 from pathlib import Path
@@ -23,11 +24,28 @@ from real_pi05_rollout import LEFT_PORT, RIGHT_PORT, TASK, read_state, write_tar
 
 
 ROOT = Path(__file__).parent
-OUT = ROOT / "runtime_checks/20261106_step030000_50plans_direct_30hz_trial6_subagent"
+OUT = ROOT / "runtime_checks/colored_tubes_step030000_continuous_20261110_retry1"
 STOP = False
 MAX_CHUNKS = 50
 ACTIONS_PER_CHUNK = 50
-CONTROL_HZ = 30.0
+MODEL_HZ = 30.0
+CONTROL_HZ = float(os.environ.get("PI05_CONTROL_HZ", "30"))
+
+
+def upsample_targets(state: np.ndarray, targets: np.ndarray, control_hz: float) -> np.ndarray:
+    """Interpolate model-rate targets without changing the chunk's duration."""
+    ratio = control_hz / MODEL_HZ
+    steps_per_action = round(ratio)
+    if control_hz < MODEL_HZ or not np.isclose(ratio, steps_per_action):
+        raise ValueError(
+            f"control_hz must be an integer multiple of {MODEL_HZ:g} Hz, got {control_hz:g}"
+        )
+    if steps_per_action == 1:
+        return targets
+    previous = np.vstack([state, targets[:-1]])
+    fractions = np.arange(1, steps_per_action + 1, dtype=np.float32) / steps_per_action
+    interpolated = previous[:, None, :] + fractions[None, :, None] * (targets - previous)[:, None, :]
+    return interpolated.reshape(-1, targets.shape[-1])
 
 
 def stop_requested(_signum, _frame):
@@ -70,14 +88,11 @@ def capture(caps, chunk_index: int):
     return images, previews
 
 
-def show_live_preview(caps, chunk_index: int) -> bool:
-    """Refresh a three-camera window; return True when the operator requests stop."""
+def show_live_preview(previews, chunk_index: int) -> bool:
+    """Show the latest planning frames without adding USB reads to the control loop."""
     panels = []
     for name in ("scene", "left_wrist", "right_wrist"):
-        ok, frame = caps[name].read()
-        if not ok:
-            raise RuntimeError(f"Live preview read failed: {name}")
-        frame = cv2.flip(frame, -1)
+        frame = previews[name]
         panel = cv2.resize(frame, (426, 320), interpolation=cv2.INTER_AREA)
         cv2.putText(
             panel,
@@ -132,7 +147,7 @@ def main() -> None:
     stop_reason = "unknown"
 
     print("Loading model while torque is off...", flush=True)
-    checkpoint = ROOT / "checkpoints/pi05_so101_bimanual_step_030000"
+    checkpoint = ROOT / "checkpoints/pi05_colored_tubes_step_030000"
     cfg = PreTrainedConfig.from_pretrained(checkpoint, local_files_only=True)
     policy = PI05Policy.from_pretrained(checkpoint, config=cfg, local_files_only=True).eval()
     pre, post = make_pre_post_processors(cfg, pretrained_path=str(checkpoint))
@@ -157,7 +172,11 @@ def main() -> None:
             torque_state = arm.bus.sync_read("Torque_Enable", num_retry=10)
             if any(value != 1 for value in torque_state.values()):
                 raise RuntimeError(f"Torque enable verification failed: {torque_state}")
-        print("Continuous execution started; torque stays enabled between chunks", flush=True)
+        print(
+            f"Continuous execution started; model={MODEL_HZ:g}Hz control={CONTROL_HZ:g}Hz "
+            "(duration-preserving interpolation); torque stays enabled between chunks",
+            flush=True,
+        )
 
         for chunk_index in range(MAX_CHUNKS):
             if STOP:
@@ -183,9 +202,14 @@ def main() -> None:
             max_jump = float(np.abs(np.diff(np.vstack([state, targets]), axis=0)).max())
             if max_jump > 45.0:
                 raise RuntimeError(f"Abnormal action jump {max_jump:.3f}")
+            control_targets = upsample_targets(state, targets[:ACTIONS_PER_CHUNK], CONTROL_HZ)
+            max_control_jump = float(
+                np.abs(np.diff(np.vstack([state, control_targets]), axis=0)).max()
+            )
             chunk_start = time.monotonic()
             feedback = state
-            for index, target in enumerate(targets[:ACTIONS_PER_CHUNK]):
+            preview_stride = max(1, round(CONTROL_HZ / 30.0))
+            for index, target in enumerate(control_targets):
                 if STOP:
                     break
                 deadline = chunk_start + index / CONTROL_HZ
@@ -194,7 +218,7 @@ def main() -> None:
                     time.sleep(delay)
                 write_target(arms, target)
                 feedback = read_state(arms)
-                if show_live_preview(caps, chunk_index):
+                if index % preview_stride == 0 and show_live_preview(previews, chunk_index):
                     STOP = True
                     stop_reason = "operator_preview_stop"
                     break
@@ -209,6 +233,11 @@ def main() -> None:
                 "chunk": chunk_index,
                 "inference_s": inference_s,
                 "max_jump": max_jump,
+                "max_control_jump": max_control_jump,
+                "model_hz": MODEL_HZ,
+                "control_hz": CONTROL_HZ,
+                "model_actions": ACTIONS_PER_CHUNK,
+                "control_actions": len(control_targets),
                 "clamped_values": int((actions != targets).sum()),
                 "state": state.tolist(),
                 "feedback": feedback.tolist(),
@@ -219,7 +248,8 @@ def main() -> None:
             records.append(record)
             (OUT / "progress.json").write_text(json.dumps(records, indent=2) + "\n")
             print(
-                f"chunk={chunk_index} inference={inference_s:.3f}s jump={max_jump:.2f} "
+                f"chunk={chunk_index} inference={inference_s:.3f}s model_jump={max_jump:.2f} "
+                f"control_jump={max_control_jump:.2f} control_steps={len(control_targets)} "
                 f"clamped={record['clamped_values']} temp={max_temp} success={complete}",
                 flush=True,
             )

@@ -1,5 +1,9 @@
 # SO-101 Bimanual π0.5 Fine-tuning and Rollout
 
+## CA1 collaboration
+
+Start with [CA1 project brief](docs/CA1_COLLABORATION.md) for current scope, verified results, dataset links and suggested slide division. The sections below describe the initial white-tube experiment; later colored-tube and DAgger work is documented separately in the brief. Do not treat historical checkpoints or launch scripts as interchangeable.
+
 Training and real-robot inference code for full-parameter behavior-cloning fine-tuning of LeRobot π0.5 on a dual SO-101 test-tube storage task.
 
 The matching private Hugging Face model repository is `TylerRen66/pi05-so101-bimanual-tube-storage`, with `step-005000`, `step-020000`, and `step-030000` revisions.

@@ -20,10 +20,7 @@ from lerobot.policies.utils import prepare_observation_for_inference
 from real_pi05_dry_run import ACTION_NAMES, CAMERAS, JOINTS, make_arm, read_camera
 
 
-TASK = (
-    "Use the left gripper to move the blue test tube rack to the right while "
-    "the right gripper places the white test tube into the rack."
-)
+TASK = "Place the test tube on the table into the test tube rack."
 LEFT_PORT = "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5CE5120741-if00"
 RIGHT_PORT = "/dev/serial/by-id/usb-1a86_USB_Single_Serial_5CE5120890-if00"
 
